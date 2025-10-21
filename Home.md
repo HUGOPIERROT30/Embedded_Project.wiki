@@ -16,3 +16,4 @@ Cette commande signifie qu’on veut lancer avrdude, cibler la puce ATMega32, pu
 
 <img width="862" height="718" alt="image" src="https://github.com/user-attachments/assets/468a3a55-69af-4ee4-bb9d-0903b8ba8258" />
 
+<img width="1920" height="1080" alt="embedded_schema" src="https://github.com/user-attachments/assets/db980ad9-e9f1-4e13-a3d1-3c96c3846bd7" />
