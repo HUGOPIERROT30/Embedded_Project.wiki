@@ -60,6 +60,11 @@ Pour réaliser le Scoring de l'attaque, je suis allé sur le site first pour ré
 ### Base Score 
 
 On choisit un _vecteur d'attaque_ physique, car l'attaquant doit avoir un accès physique direct à l'Arduino pour connecter la CW, câbler le transistor etc... On fixe l'_Attack Complexity_ à High car elle nécessite une base de connaissances en cybersécurité que nous avons acquis pendant 1 mois et une synchronisation parfaite du trigger avec la vérification du mot de passe, et nécessite de tester des centaine de combinaisons de paramètres. J'ai fixé le _Privileges Required_ à None car l'attaquant n'a besoin d'aucun privilège sur le système (authentification préalable) car l'attaque cible directement le firmware au niveau matériel. J'ai également mis _User Interaction_ à None car l'attaque est automatisée via le script Python (test combinaisons, envoi du mauvais mot de passe...). Le _scope_ est à l'état _Unchanged_ car la vulnérabilité affecte uniquement l'Arduino, le paramètre _Confidentiality_ est mis à High car le but du projet est de bypasser l'authentification et de divulguer totalement le hash et le salt stockés dans le firmware. L'_integrity_ est elle mise aussi mise à High, car nous avons tenté de sauter une instruction en injectant une faute, donc l'intégrité du processus de vérification est totalement compromis. En ce qui concerne l'_Avaibility_ , elle est à Low, puisque l'Arduino redémarre automatiquement après un reset et que le système reste fonctionnel entre les tentatives. 
+
+### Temporal Score 
+
+Pour ces paramètres, pour l'_Exploit Code Maturity_, j'ai hésité entre Proof-Of-Concept et Functional, et ai choisi _Functionnal_ car la technique peut être reproductible si on la finalise ... :), le _Remediation Level_ (la disponibilité des solutions pour corriger une vulnérabilité) est mis Workaround car aucun patch officiel n'existe pour cette vulnérabilité matérielle, pourtant plusieurs solutions de contournement sont possibles (Détection de glitchs en monitorant la tension d'alimentation avec un comparateur, vu plus loin dans les contres mesures, vérifier deux fois le mot de passe). Le _Report Confidence_ est mis à Reasonable car nous avons réalisé la majeure partie de l'attaque et sa documentation associée (Git). Le champ "Enviromental Score" n'a pas été défini. 
+Nous obtenons finalement un **Base Score** de 6.0 (Medium) et un **Temporal Score** de 5.7.  
 <table align="center">
   <tr>
     <td align="center">
@@ -74,12 +79,5 @@ On choisit un _vecteur d'attaque_ physique, car l'attaquant doit avoir un accès
     </td>
   </tr>
 </table>
-
-
-### Temporal Score 
-
-Pour ces paramètres, pour l'_Exploit Code Maturity_, j'ai hésité entre Proof-Of-Concept et Functional, et ai choisi _Functionnal_ car la technique peut être reproductible si on la finalise ... :), le _Remediation Level_ (la disponibilité des solutions pour corriger une vulnérabilité) est mis Workaround car aucun patch officiel n'existe pour cette vulnérabilité matérielle, pourtant plusieurs solutions de contournement sont possibles (Détection de glitchs en monitorant la tension d'alimentation avec un comparateur, vu plus loin dans les contres mesures, vérifier deux fois le mot de passe). Le _Report Confidence_ est mis à Reasonable car nous avons réalisé la majeure partie de l'attaque et sa documentation associée (Git). Le champ "Enviromental Score" n'a pas été défini. 
-Nous obtenons finalement un **Base Score** de 6.0 (Medium) et un **Temporal Score** de 5.7.  
-
 
 <img width="2120" height="1080" alt="embedded_schema" src="https://github.com/user-attachments/assets/db980ad9-e9f1-4e13-a3d1-3c96c3846bd7" />
