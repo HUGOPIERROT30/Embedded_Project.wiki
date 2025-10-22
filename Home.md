@@ -16,9 +16,14 @@ J'ai donc commencé par réaliser l'attack Tree qui va permettre de structurer e
 
 On a ici les informations nécessaires pour que la CW Nano puisse communiquer avec le microcontrôleur , donc nous avons relié le Pin 2 à la masse, et les pins 10 (RX) et 12 (TX)  de la CW aux pins 10 et 11 de l'ATMega328. A partir de ce moment là, j'ai dessoudé les jumpers "measure" et "glitch" présents sur la CW pour ne pas ajouter du bruit aux mesures. Je me suis aidé des indices donnés afin d'éviter que les GPIO de la STM32 soient pilotés par la CW-Nano lors de l'interaction avec l'Arduino, je me suis rendu compte de cette erreur lorsque la LED correspondant au fonctionnement des GPIO s'est mis à clignoter en rouge. Pour cela, j'ai donc uploadé le firmware "gpio-tristate" , dont le but est de forcer tous les GPIO du STM32F à être à l'état haut, cela permettra donc de le rendre passif et et ainsi pouvoir attaquer l'Arduino.
 
-<h3 align="center"> Figure 2 : Pin Configuration Jumper J3 CW Nano</h3>
+<h3 align="center">Figure 2 : Pin Configuration Jumper J3 CW Nano</h3>
 
-<img width="882" height="177" alt="image" src="https://github.com/user-attachments/assets/7e262fe7-dc4c-4500-b28a-eb3a1145c39a" />
+<p align="center">
+  <img width="882" height="177"
+       src="https://github.com/user-attachments/assets/7e262fe7-dc4c-4500-b28a-eb3a1145c39a"
+       alt="Figure 2 : Pin Configuration Jumper J3 CW Nano" /><br/>
+  <em>Figure 2 : Pin Configuration Jumper J3 CW Nano</em>
+</p>
 
 ### Début sur Jupyter et mise en place de l'attaque
 
@@ -30,17 +35,36 @@ Je me ensuite suis aidé du début du code disponible sur Jupyter "Voltage_Fault
   <li> Attendre le trigger et capturer _ret = scope.capture()_
   <li> Attendre puis lire la réponse _ser.read(ser.in_waiting())_ puis la décoder
   <li> Analyser le résultat : si ret (Timeout : l'Arduino n'a pas répondu) / si "access_denied" comportement normal, et dans l'autre cas, le glitch est réussi! J'avais premièrement mis en condition "if "access_granted" in response_str", mais cela n'était pas juste car nous ne savions pas encore ce qui allait nous être affiché lorsque le glitch était réussi. La séance suivante permettra de mieux comprendre le glitch et de le mettre en place. 
-<ol>
+</ol>
  
-
 ## Séance 3
 ### Mise en place du glitch
 Pour mettre en place le glitch de l'alimentation, il fallait trouver un moyen de court-circuiter l'alimentation de l'Arduino pour bypasser la vérification du mot de passe. Pour cela, j'ai utilisé un transistor pMos. Voici un schéma (tiré du schematics présenté plus loin) qui permet de comprendre l'intérêt du transistor NPN : 
 
-<img width="413" height="441" alt="image" src="https://github.com/user-attachments/assets/d8700998-3cb2-4529-ba30-4c149066e869" />
+<h3 align="center">Figure 3 : Fonctionnement Transistor pour le Glitch</h3>
+
+<p align="center">
+  <img width="413" height="441"
+       src="https://github.com/user-attachments/assets/d8700998-3cb2-4529-ba30-4c149066e869"
+       alt="Figure 3 : Fonctionnement Transistor pour le Glitch" />
+</p>
+
 
 On a donc connecté l'émetteur à la masse, le collecteur à l'alimentation de l'Arduino (avec une résistance qui permet de ne pas provoquer directement un court circuit entre l'alimentation et la masse, elle fixe un courant maximal car on a  $I \approx \dfrac{V_{CC} - V_{CE(\text{sat})}}{R_1}$. Dans notre cas, on a V(CE) ≃ 0.2V en saturation, Vdd = 3.3V et la documentation de l'Arduino R3 nous indique que le courant maximal pour la broche 3.3V est de 50 mA. On peut donc déterminer aisément la résistance à utiliser pour un bon fonctionnement (on a R ≃ 65 Ω, donc on prendra R = 100 Ω). Donc ici, on relie la base au glitch qui est situé sur le header "GLITCH" de la CW. Cela permettra ainsi, lorsque le trigger est à l'état haut, que le glitch se déclenche et ainsi court circuiter l'alimentation, en reliant VDD à la masse par l'intermédiaire du transistor. 
 Il manque une dernière étape : l'activation du trigger lorsqu'un mauvais mot de passe est envoyé. J'ai premièrement cherché à coder cela manuellement, à l'aide de forum Reddit, je pensais qu'on pouvait l'activer en le mettant à l'état haut, suivant les commandes suivantes : _scope.glitch.output = "glitch_only"_ pour indiquer qu'on réaliser un glitch sur l'alimentation et non sur la clock, _scope.glitch.trigger_source = "ext_single"_ et _scope.triggers.triggers = "tio4"_. Après plusieurs tentatives de codes différents (mettre tio4 à l'état haut dans la boucle "high_z" lors de l'insertion d'un mauvais mot de passee , je me suis rendu compte que le glitch devait être déclenché immédiatement et automatiquement après l'écriture d'un mauvais de passe. Après avoir supprimé ces paramètres, j'ai donc relié la broche tio4 'Trigger Input' à l'Arduino, par la PIN13 comme il l'était indiqué dans les indices. La connexion avec la PIN13 s'explique par le fait que dans le code du firmware de l'Arduino, lors de la vérification du mot de passe, cet PIN passe à l'état haut , ce qui permet donc de déclencher le trigger et chercher l'instant ou injecter la faute et glitcher l'alimentation. 
+
+## Common Vulnerability Scoring System
+
+Pour réaliser le Scoring de l'attaque, je suis allé sur le site first pour réaliser le CVSS (Common Vulnerability Scoring System). Il faut premièrement réaliser le "Base Score", pour cela :
+
+### Base Score 
+
+On choisit un _vecteur d'attaque_ physique, car l'attaquant doit avoir un accès physique direct à l'Arduino pour connecter la CW, câbler le transistor etc... On fixe l'_Attack Complexity_ à High car elle nécessite une base de connaissances en cybersécurité que nous avons acquis pendant 1 mois et une synchronisation parfaite du trigger avec la vérification du mot de passe, et nécessite de tester des centaine de combinaisons de paramètres. J'ai fixé le _Privileges Required_ à None car l'attaquant n'a besoin d'aucun privilège sur le système (authentification préalable) car l'attaque cible directement le firmware au niveau matériel. J'ai également mis _User Interaction_ à None car l'attaque est automatisée via le script Python (test combinaisons, envoi du mauvais mot de passe...). Le _scope_ est à l'état _Unchanged_ car la vulnérabilité affecte uniquement l'Arduino, le paramètre _Confidentiality_ est mis à High car le but du projet est de bypasser l'authentification et de divulguer totalement le hash et le salt stockés dans le firmware. L'_integrity_ est elle mise aussi mise à High, car nous avons tenté de sauter une instruction en injectant une faute, donc l'intégrité du processus de vérification est totalement compromis. En ce qui concerne l'_Avaibility_ , elle est à Low, puisque l'Arduino redémarre automatiquement après un reset et que le système reste fonctionnel entre les tentatives. 
+
+### Temporal Score 
+
+Pour ces paramètres, pour l'_Exploit Code Maturity_, j'ai hésité entre Proof-Of-Concept et Functional, et ai choisi _Functionnal_ car la technique peut être reproductible si on la finalise ... :), le _Remediation Level_ (la disponibilité des solutions pour corriger une vulnérabilité) est mis Workaround car aucun patch officiel n'existe pour cette vulnérabilité matérielle, pourtant plusieurs solutions de contournement sont possibles (Détection de glitchs en monitorant la tension d'alimentation avec un comparateur, vu plus loin dans les contres mesures, vérifier deux fois le mot de passe). Le _Report Confidence_ est mis à Reasonable car nous avons réalisé la majeure partie de l'attaque et sa documentation associée (Git). Le champ "Enviromental Score" n'a pas été défini. 
+Nous obtenons finalement un **Base Score** de 6.0 (Medium) et un **Temporal Score** de 5.7.  
 
 
 <img width="2120" height="1080" alt="embedded_schema" src="https://github.com/user-attachments/assets/db980ad9-e9f1-4e13-a3d1-3c96c3846bd7" />
