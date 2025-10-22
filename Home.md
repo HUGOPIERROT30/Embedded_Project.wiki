@@ -63,7 +63,7 @@ On choisit un _vecteur d'attaque_ physique, car l'attaquant doit avoir un accès
 <table align="center">
   <tr>
     <td align="center">
-      <img width="400" height="700"
+      <img width="450" height="700"
            src="https://github.com/user-attachments/assets/f4db92fd-2b81-4555-8cbb-8ade717e34ad"
            alt="image 1" /><br/>
       <em>Figure A</em>
