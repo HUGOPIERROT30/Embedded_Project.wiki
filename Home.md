@@ -60,6 +60,23 @@ Pour réaliser le Scoring de l'attaque, je suis allé sur le site first pour ré
 ### Base Score 
 
 On choisit un _vecteur d'attaque_ physique, car l'attaquant doit avoir un accès physique direct à l'Arduino pour connecter la CW, câbler le transistor etc... On fixe l'_Attack Complexity_ à High car elle nécessite une base de connaissances en cybersécurité que nous avons acquis pendant 1 mois et une synchronisation parfaite du trigger avec la vérification du mot de passe, et nécessite de tester des centaine de combinaisons de paramètres. J'ai fixé le _Privileges Required_ à None car l'attaquant n'a besoin d'aucun privilège sur le système (authentification préalable) car l'attaque cible directement le firmware au niveau matériel. J'ai également mis _User Interaction_ à None car l'attaque est automatisée via le script Python (test combinaisons, envoi du mauvais mot de passe...). Le _scope_ est à l'état _Unchanged_ car la vulnérabilité affecte uniquement l'Arduino, le paramètre _Confidentiality_ est mis à High car le but du projet est de bypasser l'authentification et de divulguer totalement le hash et le salt stockés dans le firmware. L'_integrity_ est elle mise aussi mise à High, car nous avons tenté de sauter une instruction en injectant une faute, donc l'intégrité du processus de vérification est totalement compromis. En ce qui concerne l'_Avaibility_ , elle est à Low, puisque l'Arduino redémarre automatiquement après un reset et que le système reste fonctionnel entre les tentatives. 
+<table align="center">
+  <tr>
+    <td align="center">
+      <img width="400" height="700"
+           src="https://github.com/user-attachments/assets/f4db92fd-2b81-4555-8cbb-8ade717e34ad"
+           alt="image 1" /><br/>
+      <em>Figure A</em>
+    </td>
+    <td align="center">
+      <img width="703" height="420"
+           src="https://github.com/user-attachments/assets/eac739e0-e1f4-4f6a-a9a6-df10caba68e0"
+           alt="image 2" /><br/>
+      <em>Figure B</em>
+    </td>
+  </tr>
+</table>
+
 
 ### Temporal Score 
 
