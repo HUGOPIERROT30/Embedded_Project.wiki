@@ -14,7 +14,7 @@ J'ai donc commencé par réaliser l'attack Tree qui va permettre de structurer e
 
 <img width="1920" height="1080" alt="Votre texte de paragraphe" src="https://github.com/user-attachments/assets/d9615e79-899e-4f13-967f-5291985b3c5d" />
 
-On a ici les informations nécessaires pour que la CW Nano puisse communiquer avec le microcontrôleur : la pin 8 Vref permet donc de déterminer la tension à laquelle est l'Arduino et de suivre son alimentation. J'ai donc relié le Pin 2 à la masse, et les pins 10 (RX) et 12 (TX)  de la CW aux pins 16 et 17 de l'ATMega328. A partir de ce moment là, j'ai dessoudé les jumpers "measure" et "glitch" présents sur la CW pour ne pas ajouter du bruit aux mesures. Je me suis aidé des indices donnés afin d'éviter que les GPIO de la STM32 soient pilotés par la CW-Nano lors de l'interaction avec l'Arduino, je me suis rendu compte de cette erreur lorsque la LED correspondant au fonctionnement des GPIO s'est mis à clignoter en rouge. Pour cela, j'ai donc uploadé le firmware "gpio-tristate" , dont le but est de forcer tous les GPIO du STM32F à être à l'état haut, cela permettra donc de le rendre passif et et ainsi pouvoir attaquer l'Arduino.
+On a ici les informations nécessaires pour que la CW Nano puisse communiquer avec le microcontrôleur : la pin 8 Vref permet donc de déterminer la tension à laquelle est l'Arduino et de suivre son alimentation lors du glitch. J'ai donc relié le Pin 2 à la masse, et les pins 10 (RX) et 12 (TX)  de la CW aux pins 16 et 17 de l'ATMega328. A partir de ce moment là, j'ai dessoudé les jumpers "measure" et "glitch" présents sur la CW pour ne pas ajouter du bruit aux mesures. Je me suis aidé des indices donnés afin d'éviter que les GPIO de la STM32 soient pilotés par la CW-Nano lors de l'interaction avec l'Arduino, je me suis rendu compte de cette erreur lorsque la LED correspondant au fonctionnement des GPIO s'est mis à clignoter en rouge. Pour cela, j'ai donc uploadé le firmware "gpio-tristate" , dont le but est de forcer tous les GPIO du STM32F à être à l'état haut, cela permettra donc de le rendre passif et et ainsi pouvoir attaquer l'Arduino.
 
 <h3 align="center">Figure 2 : Pin Configuration Jumper J3 CW Nano</h3>
 
@@ -53,7 +53,104 @@ Pour mettre en place le glitch de l'alimentation, il fallait trouver un moyen de
 On a donc connecté l'émetteur à la masse, le collecteur à l'alimentation de l'Arduino (avec une résistance qui permet de ne pas provoquer directement un court circuit entre l'alimentation et la masse, elle fixe un courant maximal car on a  $I \approx \dfrac{V_{CC} - V_{CE(\text{sat})}}{R_1}$. Dans notre cas, on a V(CE) ≃ 0.2V en saturation, Vdd = 3.3V et la documentation de l'Arduino R3 nous indique que le courant maximal pour la broche 3.3V est de 50 mA. On peut donc déterminer aisément la résistance à utiliser pour un bon fonctionnement (on a R ≃ 65 Ω, donc on prendra R = 100 Ω). Donc ici, on relie la base au glitch qui est situé sur le header "GLITCH" de la CW. Cela permettra ainsi, lorsque le trigger est à l'état haut, que le glitch se déclenche et ainsi court circuiter l'alimentation, en reliant VDD à la masse par l'intermédiaire du transistor. 
 Il manque une dernière étape : l'activation du trigger lorsqu'un mauvais mot de passe est envoyé. J'ai premièrement cherché à coder cela manuellement, à l'aide de forum Reddit, je pensais qu'on pouvait l'activer en le mettant à l'état haut, suivant les commandes suivantes : _scope.glitch.output = "glitch_only"_ pour indiquer qu'on réaliser un glitch sur l'alimentation et non sur la clock, _scope.glitch.trigger_source = "ext_single"_ et _scope.triggers.triggers = "tio4"_. Après plusieurs tentatives de codes différents (mettre tio4 à l'état haut dans la boucle "high_z" lors de l'insertion d'un mauvais mot de passee , je me suis rendu compte que le glitch devait être déclenché immédiatement et automatiquement après l'écriture d'un mauvais de passe. Après avoir supprimé ces paramètres, j'ai donc relié la broche tio4 'Trigger Input' à l'Arduino, par la PIN13 comme il l'était indiqué dans les indices. La connexion avec la PIN13 s'explique par le fait que dans le code du firmware de l'Arduino, lors de la vérification du mot de passe, cet PIN passe à l'état haut , ce qui permet donc de déclencher le trigger et chercher l'instant ou injecter la faute et glitcher l'alimentation. 
 
-## Common Vulnerability Scoring System
+## Séance 4
+### Contre-Mesures
+**Première idée : Timing** : Cette contre mesure n'est pas directement liée au fault injection, mais aurait pu être utile : Dans le code du firmware Arduino qui nous a été donné, si on regarde le booléeen "early_ext_compare(const char *attempt), on voit que c'est ici que se fait la vérification du mot de passe. On a deux cas : soit la tentative n'a pas la même longueur que le mot de passe, soit le caractère entré ne correspond pas à celui du mot de passe. Premièrement , on voit dans le code qu'un _delayMicroseconds(50)_ aurait pu être inséré (mis en commentaire) : cela montre qu'on aurait pu ajouter un délai fixe  par caractère, mais cela n'est pas efficace car il ne change pas le fait qu'on quitte la boucle plus tôt si un caractère est faux. On aurait pu coder une fonction _"Verify_with_delay"_ qui protègerait contre les Timing Attack. Il s'agirait de rajouter au début de la comparaison un "_delay(random(5, 50))"_, cela empêcherait l'attaquant de mesurer le temps de début de la comparaison. On met ensuite un booléen "result" à true au début puis on rajoute aussi un break après le deuxième "return false" qui nous permettrait de ne pas sortir immédiatement de la fonction. On finit enfin par mettre un delay(random(5,50)) avant de retourner result. Cela s'implémenterait de la manière suivante : 
+
+```cpp
+bool verify_with_delay(const char *attempt, uint8_t check_index) {
+  delay(random(5, 50));
+
+  size_t pass_len = sizeof(PASSWORD) - 1;
+  bool result = true;
+
+  for (size_t i = 0; i < pass_len; ++i) {
+    if (attempt[i] == '\0' || attempt[i] != PASSWORD[i]) {
+      result = false;
+      break;
+    }
+  }
+
+  
+
+  delay(random(5, 50));
+
+  return result;
+}
+```
+
+**Deuxième idée : Supervision d'alimentation et filtres** : le but est de détecter le moment ou l'alimentation est glitchée dans le cas du voltage glitching. On "surveillerait" ainsi la tension d'alimentation et déclencherait un RESET lorsqu'elle est perturbée : on choisit un seuil (environ 100-200ms), et lorsque l'alimentation dépasse la valeur réelle , tout en prenant en compte la tolérance de l'Arduino , pour que cela soit vraiment pris en compte. Dans la même idée, on peut aussi essayer de filtrer l'alimentation ce qui empêcherait le glitch d'arriver : on place en parallèle plusieurs condensateurs en parallèle pour couvrir tous les creux et ainsi lisser la tension, des capacités faibles pour réagir aux transitions rapides et des capacités plus élevées pour tenir les creux plus longs? Pour le choix des condensateurs, on peut se baser sur Ic = CdU/dt, et imposer que pour un courant Ic, on ne veut pas que la tension chute de dU pendant un temps dt. 
+
+## Second Attack Vector 
+Nous aurions pu réaliser une autre injection de faute (clock glitching) mais cela n'était faisable que sur la CWLite. Nous aurions tout de même pu réaliser un Simple Power Analysis : le but étant de capturer la trame de puissance et de détecter le moment de comparaison (présent le bool exit_and_compare dans le firmware Arduino). Pour acquérir la trace , on réalise le montage vu en cours en plaçant une résistance de Shunt près de l'alimentation, puis on mesure sa tension à l'oscilloscope puis on capture la trace. Dans notre script Python, on définierait une fonction capture_trace(attempt) , qui enverrait une tentative, on arme le scope, on capture la trace avec scope.get_last_trace (on capture plusieurs traces par caractère pour moyenner et réduire le bruit 
+```cpp
+: def capture_trace(attempt):
+    """Envoie une tentative et capture la trace de consommation"""
+    target.flush()
+    
+    # Envoyer la tentative
+    target.write(attempt + "\n")
+    
+    # Attendre le trigger et capturer
+    scope.arm()
+    ret = scope.capture()
+    
+    if ret:
+        print(f"Timeout pour {attempt}")
+        return None
+    
+    trace = scope.get_last_trace()
+    return trace
+
+# Attaque caractère par caractère
+for position in range(password_length):
+    print(f"\n[*] Attaque position {position}")
+    
+    traces = {}
+    
+    # Tester tous les caractères possibles
+    for char in charset:
+        # Construire la tentative : caractères connus + caractère testé + padding
+        attempt = password_found + char + "X" * (password_length - position - 1)
+        
+        print(f"  Testing: {attempt}", end="\r")
+        
+        # Capturer plusieurs traces pour moyenner (réduire le bruit)
+        trace_sum = None
+        num_traces = 5
+        
+        for _ in range(num_traces):
+            trace = capture_trace(attempt)
+            if trace is not None:
+                if trace_sum is None:
+                    trace_sum = trace
+                else:
+                    trace_sum += trace
+            time.sleep(0.1)
+        
+        if trace_sum is not None:
+            traces[char] = trace_sum / num_traces
+    
+    # Analyse : trouver le caractère avec la consommation la plus longue
+    # ou le pic le plus tardif
+    best_char = None
+    max_energy = 0
+    
+    for char, trace in traces.items():
+        # Calculer l'énergie totale ou chercher le dernier pic significatif
+        energy = np.sum(np.abs(trace))
+        
+        if energy > max_energy:
+            max_energy = energy
+            best_char = char
+    
+    password_found += best_char
+    print(f"\n[+] Position {position}: '{best_char}' trouvé")
+    print(f"[+] Mot de passe actuel: {password_found}")
+
+print(f"\n[SUCCESS] Mot de passe complet: {password_found}")
+```
+## Scoring 
 
 Pour réaliser le Scoring de l'attaque, je suis allé sur le site first pour réaliser le CVSS (Common Vulnerability Scoring System). Il faut premièrement réaliser le "Base Score", pour cela :
 
