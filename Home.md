@@ -210,6 +210,7 @@ Nous obtenons finalement un **Base Score** de 6.0 (Medium) et un **Temporal Scor
     </td>
   </tr>
 </table>
+
 ## Conclusion
 Voici le schéma électrique complet du circuit. Afin de finaliser le projet et faire en sorte que le trigger fonctionne correctement, comme vous me l'avez expliqué ce matin, il aurait donc fallu connecter l'alimentation du mofset sur le Header "Glitch" présent sur la CWNano, sur la pin du milieu et la pin sur celui de gauche. Avec ce montage et sans connecter la pin du milieu du header du Glitch à la base du mofset. 
 Je n'ai pas pu finir le projet par manque sûrement de temps, mais peut être qu'un peu plus de travail personnel m'aurait permis de plus me documenter et ainsi de réussir l'attaque. J'ai néanmoins adoré ce projet pour plusieurs raisons : 
